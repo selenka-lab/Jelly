@@ -1,15 +1,133 @@
 #include "Scene.hpp"
 
+namespace {
+
+constexpr float roomMin = -5.f;
+constexpr float roomMax = 5.f;
+constexpr float roomCeiling = 8.f;
+
+}
+
 Scene::Scene(sf::Vector2f screenSize)
     : camera({4.f, 5.f, 8.f}, {0.f, 0.f, 0.f}, screenSize) {
-    floor.corners[0] = {-5.f, 0.f, -5.f};
-    floor.corners[1] = {5.f, 0.f, -5.f};
-    floor.corners[2] = {5.f, 0.f, 5.f};
-    floor.corners[3] = {-5.f, 0.f, 5.f};
+    floor.corners[0] = {roomMin, 0.f, roomMin};
+    floor.corners[1] = {roomMax, 0.f, roomMin};
+    floor.corners[2] = {roomMax, 0.f, roomMax};
+    floor.corners[3] = {roomMin, 0.f, roomMax};
     floor.color = sf::Color(70, 120, 70);
+
+    point.position = {0.f, 4.f, 0.f};
+    point.velocity = {0.f, 0.f, 0.f};
+    point.color = sf::Color(220, 90, 60);
+}
+
+void Scene::update(float dt, sf::Vector2f mouse, bool mousePressed) {
+    sf::Vector2f screenPoint = camera.project(point.position);
+    float dx = mouse.x - screenPoint.x;
+    float dy = mouse.y - screenPoint.y;
+    bool nearPoint = dx * dx + dy * dy < 24.f * 24.f;
+
+    bool wasGrabbed = grabbed;
+    if (mousePressed && !mouseWasPressed && nearPoint) {
+        grabbed = true;
+        dragSamples.clear();
+        point.velocity = {0.f, 0.f, 0.f};
+    }
+    if (!mousePressed) {
+        grabbed = false;
+    }
+    mouseWasPressed = mousePressed;
+
+    if (grabbed) {
+        point.position = camera.followMouse(point.position, mouse);
+    } else {
+        if (wasGrabbed && dragSamples.size() >= 2) {
+            const DragSample& oldest = dragSamples.front();
+            const DragSample& newest = dragSamples.back();
+            float time = oldest.age - newest.age;
+            if (time > 0.f) {
+                point.velocity = (newest.position - oldest.position) / time;
+            }
+        }
+        dragSamples.clear();
+
+        const float gravity = -9.8f;
+        point.velocity.y += gravity * dt;
+        point.position += point.velocity * dt;
+    }
+
+    if (point.position.y < 0.f) {
+        point.position.y = 0.f;
+        if (point.velocity.y < 0.f) {
+            point.velocity.y = 0.f;
+        }
+    }
+    if (point.position.y > roomCeiling) {
+        point.position.y = roomCeiling;
+        if (point.velocity.y > 0.f) {
+            point.velocity.y = 0.f;
+        }
+    }
+    if (point.position.x < roomMin) {
+        point.position.x = roomMin;
+        if (point.velocity.x < 0.f) {
+            point.velocity.x = 0.f;
+        }
+    }
+    if (point.position.x > roomMax) {
+        point.position.x = roomMax;
+        if (point.velocity.x > 0.f) {
+            point.velocity.x = 0.f;
+        }
+    }
+    if (point.position.z < roomMin) {
+        point.position.z = roomMin;
+        if (point.velocity.z < 0.f) {
+            point.velocity.z = 0.f;
+        }
+    }
+    if (point.position.z > roomMax) {
+        point.position.z = roomMax;
+        if (point.velocity.z > 0.f) {
+            point.velocity.z = 0.f;
+        }
+    }
+
+    if (grabbed) {
+        for (DragSample& sample : dragSamples) {
+            sample.age += dt;
+        }
+        while (!dragSamples.empty() && dragSamples.front().age > 0.12f) {
+            dragSamples.erase(dragSamples.begin());
+        }
+        dragSamples.push_back({point.position, 0.f});
+    }
 }
 
 void Scene::draw(sf::RenderWindow& window) {
+    auto drawQuad = [&](sf::Vector3f a, sf::Vector3f b, sf::Vector3f c, sf::Vector3f d, sf::Color color) {
+        sf::ConvexShape shape(4);
+        shape.setPoint(0, camera.project(a));
+        shape.setPoint(1, camera.project(b));
+        shape.setPoint(2, camera.project(c));
+        shape.setPoint(3, camera.project(d));
+        shape.setFillColor(color);
+        window.draw(shape);
+    };
+
+    drawQuad(
+        {roomMin, 0.f, roomMin},
+        {roomMax, 0.f, roomMin},
+        {roomMax, roomCeiling, roomMin},
+        {roomMin, roomCeiling, roomMin},
+        sf::Color(80, 100, 120));
+    drawQuad(
+        {roomMin, 0.f, roomMax},
+        {roomMin, 0.f, roomMin},
+        {roomMin, roomCeiling, roomMin},
+        {roomMin, roomCeiling, roomMax},
+        sf::Color(100, 120, 140, 190));
+
     sf::ConvexShape shape(4);
     for (int i = 0; i < 4; ++i) {
         shape.setPoint(i, camera.project(floor.corners[i]));
@@ -19,23 +137,65 @@ void Scene::draw(sf::RenderWindow& window) {
 
     const sf::Color lineColor(40, 80, 40);
     const int cells = 10;
-    const float minBound = -5.f;
-    const float maxBound = 5.f;
-    const float step = (maxBound - minBound) / static_cast<float>(cells);
+    const float step = (roomMax - roomMin) / static_cast<float>(cells);
 
     for (int i = 0; i <= cells; ++i) {
-        float coord = minBound + step * static_cast<float>(i);
+        float coord = roomMin + step * static_cast<float>(i);
 
         sf::Vertex alongZ[2] = {
-            {camera.project({coord, 0.f, minBound}), lineColor},
-            {camera.project({coord, 0.f, maxBound}), lineColor}
+            {camera.project({coord, 0.f, roomMin}), lineColor},
+            {camera.project({coord, 0.f, roomMax}), lineColor}
         };
         window.draw(alongZ, 2, sf::PrimitiveType::Lines);
 
         sf::Vertex alongX[2] = {
-            {camera.project({minBound, 0.f, coord}), lineColor},
-            {camera.project({maxBound, 0.f, coord}), lineColor}
+            {camera.project({roomMin, 0.f, coord}), lineColor},
+            {camera.project({roomMax, 0.f, coord}), lineColor}
         };
         window.draw(alongX, 2, sf::PrimitiveType::Lines);
     }
+
+    drawQuad(
+        {roomMax, 0.f, roomMin},
+        {roomMax, 0.f, roomMax},
+        {roomMax, roomCeiling, roomMax},
+        {roomMax, roomCeiling, roomMin},
+        sf::Color(100, 120, 140, 120));
+    drawQuad(
+        {roomMin, roomCeiling, roomMin},
+        {roomMax, roomCeiling, roomMin},
+        {roomMax, roomCeiling, roomMax},
+        {roomMin, roomCeiling, roomMax},
+        sf::Color(190, 200, 210, 90));
+
+    const sf::Color edgeColor(230, 235, 240);
+    sf::Vector3f corners[8] = {
+        {roomMin, 0.f, roomMin},
+        {roomMax, 0.f, roomMin},
+        {roomMax, 0.f, roomMax},
+        {roomMin, 0.f, roomMax},
+        {roomMin, roomCeiling, roomMin},
+        {roomMax, roomCeiling, roomMin},
+        {roomMax, roomCeiling, roomMax},
+        {roomMin, roomCeiling, roomMax},
+    };
+    const int edges[12][2] = {
+        {0, 1}, {1, 2}, {2, 3}, {3, 0},
+        {4, 5}, {5, 6}, {6, 7}, {7, 4},
+        {0, 4}, {1, 5}, {2, 6}, {3, 7},
+    };
+    for (const auto& edge : edges) {
+        sf::Vertex line[2] = {
+            {camera.project(corners[edge[0]]), edgeColor},
+            {camera.project(corners[edge[1]]), edgeColor}
+        };
+        window.draw(line, 2, sf::PrimitiveType::Lines);
+    }
+
+    const float radius = 14.f;
+    sf::CircleShape circle(radius);
+    circle.setOrigin({radius, radius});
+    circle.setPosition(camera.project(point.position));
+    circle.setFillColor(grabbed ? sf::Color(255, 190, 70) : point.color);
+    window.draw(circle);
 }

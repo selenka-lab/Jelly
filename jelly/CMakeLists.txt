@@ -4,9 +4,6 @@ project(Jelly LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# No machine path here. An installed SFML 3 is used only if that computer
-# already exposes it through SFML_ROOT or SFML_DIR. Otherwise both sides
-# download the same 3.0.2 sources.
 find_package(SFML 3 QUIET COMPONENTS Graphics)
 
 if(NOT SFML_FOUND)

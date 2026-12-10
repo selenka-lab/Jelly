@@ -7,6 +7,7 @@ public:
     Camera(sf::Vector3f position, sf::Vector3f target, sf::Vector2f screenSize);
 
     sf::Vector2f project(sf::Vector3f point) const;
+    sf::Vector3f followMouse(sf::Vector3f point, sf::Vector2f mouse) const;
 
 private:
     sf::Vector3f position;

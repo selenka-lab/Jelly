@@ -7,6 +7,8 @@ Game::Game()
       scene(sf::Vector2f(window.getSize())) {}
 
 void Game::run() {
+    sf::Clock clock;
+
     while (window.isOpen()) {
         while (const std::optional event = window.pollEvent()) {
             if (event->is<sf::Event::Closed>()) {
@@ -18,6 +20,16 @@ void Game::run() {
                 }
             }
         }
+
+        float dt = clock.restart().asSeconds();
+        if (dt > 0.05f) {
+            dt = 0.05f;
+        }
+
+        sf::Vector2f mouse(sf::Mouse::getPosition(window));
+        bool mousePressed = sf::Mouse::isButtonPressed(sf::Mouse::Button::Left);
+
+        scene.update(dt, mouse, mousePressed);
 
         window.clear(sf::Color(150, 180, 200));
         scene.draw(window);
