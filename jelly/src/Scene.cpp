@@ -5,18 +5,30 @@ namespace {
 constexpr float roomMin = -5.f;
 constexpr float roomMax = 5.f;
 constexpr float roomCeiling = 8.f;
+constexpr float rampTop = 2.4f;
+constexpr float springK = 60.f;
+constexpr float springDamp = 5.f;
+constexpr float maxSag = 0.7f;
+
+float rampHeight(float z) {
+    return (0.f - z) / (0.f - roomMin) * rampTop;
+}
+
+bool overSpring(sf::Vector3f position) {
+    return position.x <= 0.f && position.z <= 0.f;
+}
+
+bool overRamp(sf::Vector3f position) {
+    return position.x > 0.f && position.z <= 0.f;
+}
 
 }
 
 Scene::Scene(sf::Vector2f screenSize)
     : camera({4.f, 5.f, 8.f}, {0.f, 0.f, 0.f}, screenSize) {
-    floor.corners[0] = {roomMin, 0.f, roomMin};
-    floor.corners[1] = {roomMax, 0.f, roomMin};
-    floor.corners[2] = {roomMax, 0.f, roomMax};
-    floor.corners[3] = {roomMin, 0.f, roomMax};
     floor.color = sf::Color(70, 120, 70);
 
-    point.position = {0.f, 4.f, 0.f};
+    point.position = {2.f, 4.f, 2.f};
     point.velocity = {0.f, 0.f, 0.f};
     point.color = sf::Color(220, 90, 60);
 }
@@ -56,7 +68,57 @@ void Scene::update(float dt, sf::Vector2f mouse, bool mousePressed) {
         point.position += point.velocity * dt;
     }
 
-    if (point.position.y < 0.f) {
+    springVelocity += (-springK * springHeight - springDamp * springVelocity) * dt;
+    springHeight += springVelocity * dt;
+    if (springHeight < -maxSag) {
+        springHeight = -maxSag;
+        if (springVelocity < 0.f) {
+            springVelocity = 0.f;
+        }
+    }
+    if (springHeight > 0.f) {
+        springHeight = 0.f;
+    }
+
+    if (springContact) {
+        if (grabbed || !overSpring(point.position)) {
+            springContact = false;
+        } else {
+            point.position.y = springHeight;
+            point.velocity.y = springVelocity;
+            if (springHeight >= 0.f && springVelocity > 0.f) {
+                springContact = false;
+            }
+        }
+    } else if (!grabbed && overSpring(point.position) && point.position.y <= springHeight && point.velocity.y <= 0.f) {
+        springContact = true;
+        springVelocity = point.velocity.y;
+        point.position.y = springHeight;
+        point.velocity.y = springVelocity;
+    }
+
+    if (!springContact && springHeight >= 0.f && springVelocity > 0.f) {
+        springVelocity = 0.f;
+    }
+
+    if (overRamp(point.position)) {
+        float surface = rampHeight(point.position.z);
+        if (point.position.y <= surface) {
+            point.position.y = surface;
+            if (point.velocity.y < 0.f) {
+                point.velocity.y = 0.f;
+            }
+
+            point.velocity.z += 4.2f * dt;
+
+            float slow = 8.f * dt;
+            if (slow > 1.f) {
+                slow = 1.f;
+            }
+            point.velocity.x -= point.velocity.x * slow;
+            point.velocity.z -= point.velocity.z * slow;
+        }
+    } else if (!overSpring(point.position) && point.position.y < 0.f) {
         point.position.y = 0.f;
         if (point.velocity.y < 0.f) {
             point.velocity.y = 0.f;
@@ -128,12 +190,30 @@ void Scene::draw(sf::RenderWindow& window) {
         {roomMin, roomCeiling, roomMax},
         sf::Color(100, 120, 140, 190));
 
-    sf::ConvexShape shape(4);
-    for (int i = 0; i < 4; ++i) {
-        shape.setPoint(i, camera.project(floor.corners[i]));
-    }
-    shape.setFillColor(floor.color);
-    window.draw(shape);
+    drawQuad(
+        {roomMin, 0.f, 0.f},
+        {0.f, 0.f, 0.f},
+        {0.f, 0.f, roomMax},
+        {roomMin, 0.f, roomMax},
+        floor.color);
+    drawQuad(
+        {0.f, 0.f, 0.f},
+        {roomMax, 0.f, 0.f},
+        {roomMax, 0.f, roomMax},
+        {0.f, 0.f, roomMax},
+        floor.color);
+    drawQuad(
+        {roomMin, springHeight, roomMin},
+        {0.f, springHeight, roomMin},
+        {0.f, springHeight, 0.f},
+        {roomMin, springHeight, 0.f},
+        sf::Color(55, 150, 175));
+    drawQuad(
+        {0.f, 0.f, 0.f},
+        {roomMax, 0.f, 0.f},
+        {roomMax, rampTop, roomMin},
+        {0.f, rampTop, roomMin},
+        sf::Color(145, 110, 65));
 
     const sf::Color lineColor(40, 80, 40);
     const int cells = 10;
@@ -141,18 +221,45 @@ void Scene::draw(sf::RenderWindow& window) {
 
     for (int i = 0; i <= cells; ++i) {
         float coord = roomMin + step * static_cast<float>(i);
+        if (coord >= 0.f) {
+            sf::Vertex across[2] = {
+                {camera.project({roomMin, 0.f, coord}), lineColor},
+                {camera.project({roomMax, 0.f, coord}), lineColor}
+            };
+            window.draw(across, 2, sf::PrimitiveType::Lines);
+        }
 
-        sf::Vertex alongZ[2] = {
-            {camera.project({coord, 0.f, roomMin}), lineColor},
+        sf::Vertex forward[2] = {
+            {camera.project({coord, 0.f, 0.f}), lineColor},
             {camera.project({coord, 0.f, roomMax}), lineColor}
         };
-        window.draw(alongZ, 2, sf::PrimitiveType::Lines);
+        window.draw(forward, 2, sf::PrimitiveType::Lines);
+    }
 
-        sf::Vertex alongX[2] = {
-            {camera.project({roomMin, 0.f, coord}), lineColor},
-            {camera.project({roomMax, 0.f, coord}), lineColor}
+    const sf::Color springLine(30, 90, 110);
+    for (int i = 0; i <= 4; ++i) {
+        float coord = roomMin + (0.f - roomMin) * static_cast<float>(i) / 4.f;
+        sf::Vertex alongZ[2] = {
+            {camera.project({coord, springHeight, roomMin}), springLine},
+            {camera.project({coord, springHeight, 0.f}), springLine}
         };
+        sf::Vertex alongX[2] = {
+            {camera.project({roomMin, springHeight, coord}), springLine},
+            {camera.project({0.f, springHeight, coord}), springLine}
+        };
+        window.draw(alongZ, 2, sf::PrimitiveType::Lines);
         window.draw(alongX, 2, sf::PrimitiveType::Lines);
+    }
+
+    const sf::Color roughLine(95, 70, 40);
+    for (int i = 0; i <= 5; ++i) {
+        float z = roomMin + (0.f - roomMin) * static_cast<float>(i) / 5.f;
+        float y = rampHeight(z) + 0.02f;
+        sf::Vertex stripe[2] = {
+            {camera.project({0.f, y, z}), roughLine},
+            {camera.project({roomMax, y, z}), roughLine}
+        };
+        window.draw(stripe, 2, sf::PrimitiveType::Lines);
     }
 
     drawQuad(
