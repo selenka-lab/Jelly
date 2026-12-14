@@ -5,7 +5,6 @@
 #include <vector>
 
 struct Floor {
-    sf::Vector3f corners[4];
     sf::Color color;
 };
 
@@ -32,6 +31,9 @@ private:
 
     Point point;
     std::vector<DragSample> dragSamples;
+    float springHeight = 0.f;
+    float springVelocity = 0.f;
+    bool springContact = false;
     bool grabbed = false;
     bool mouseWasPressed = false;
 };
