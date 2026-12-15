@@ -1,5 +1,7 @@
 #include "Scene.hpp"
 
+#include <sstream>
+
 namespace {
 
 constexpr float roomMin = -5.f;
@@ -34,10 +36,21 @@ Scene::Scene(sf::Vector2f screenSize)
 }
 
 void Scene::update(float dt, sf::Vector2f mouse, bool mousePressed) {
+    if (mousePressed && !mouseWasPressed) {
+        cube.beginDrag(cube.pick(mouse, camera));
+    }
+    if (!mousePressed) {
+        cube.endDrag();
+    }
+    if (cube.dragging()) {
+        cube.dragTo(mouse, camera);
+    }
+    cube.update(dt);
+
     sf::Vector2f screenPoint = camera.project(point.position);
     float dx = mouse.x - screenPoint.x;
     float dy = mouse.y - screenPoint.y;
-    bool nearPoint = dx * dx + dy * dy < 24.f * 24.f;
+    bool nearPoint = !cube.dragging() && dx * dx + dy * dy < 24.f * 24.f;
 
     bool wasGrabbed = grabbed;
     if (mousePressed && !mouseWasPressed && nearPoint) {
@@ -305,4 +318,41 @@ void Scene::draw(sf::RenderWindow& window) {
     circle.setPosition(camera.project(point.position));
     circle.setFillColor(grabbed ? sf::Color(255, 190, 70) : point.color);
     window.draw(circle);
+
+    cube.draw(window, camera);
+
+    if (titleDirty) {
+        std::ostringstream title;
+        title << "Scene | jelly: stiffness=" << cube.getStiffness()
+              << " damping=" << cube.getDamping()
+              << (cube.isTopPinned() ? " | top pinned" : "");
+        window.setTitle(sf::String(title.str()));
+        titleDirty = false;
+    }
+}
+
+void Scene::onKeyPressed(sf::Keyboard::Key key) {
+    switch (key) {
+    case sf::Keyboard::Key::X:
+        cube.setStiffness(cube.getStiffness() * 1.25f);
+        break;
+    case sf::Keyboard::Key::Z:
+        cube.setStiffness(cube.getStiffness() / 1.25f);
+        break;
+    case sf::Keyboard::Key::V:
+        cube.setDamping(cube.getDamping() * 1.25f);
+        break;
+    case sf::Keyboard::Key::C:
+        cube.setDamping(cube.getDamping() / 1.25f);
+        break;
+    case sf::Keyboard::Key::T:
+        cube.setTopPinned(!cube.isTopPinned());
+        break;
+    case sf::Keyboard::Key::R:
+        cube.reset();
+        break;
+    default:
+        break;
+    }
+    titleDirty = true;
 }

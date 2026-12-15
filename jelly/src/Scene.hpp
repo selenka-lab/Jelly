@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Camera.hpp"
+#include "JellyCube.hpp"
 
 #include <vector>
 
@@ -20,10 +21,13 @@ public:
 
     void update(float dt, sf::Vector2f mouse, bool mousePressed);
     void draw(sf::RenderWindow& window);
+    void onKeyPressed(sf::Keyboard::Key key);
 
 private:
     Camera camera;
     Floor floor;
+    JellyCube cube;
+    bool titleDirty = true;
     struct DragSample {
         sf::Vector3f position;
         float age;
