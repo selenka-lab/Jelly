@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Camera.hpp"
+#include "JellyCube.hpp"  
 
 #include <vector>
 
@@ -20,10 +21,14 @@ public:
 
     void update(float dt, sf::Vector2f mouse, bool mousePressed);
     void draw(sf::RenderWindow& window);
+    // Обработка нажатия клавиши: управление параметрами желейного куба
+    void onKeyPressed(sf::Keyboard::Key key);
 
 private:
     Camera camera;
     Floor floor;
+    JellyCube cube;          // желейный куб
+    bool titleDirty = true;  // нужно ли обновить заголовок окна
     struct DragSample {
         sf::Vector3f position;
         float age;
