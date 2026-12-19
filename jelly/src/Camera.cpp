@@ -17,7 +17,7 @@ sf::Vector3f normalize(sf::Vector3f value) {
   return value / length;
 }
 
-}  // namespace
+}
 
 Camera::Camera(sf::Vector3f eye, sf::Vector3f target, sf::Vector2f screenSize) {
   position = eye;
