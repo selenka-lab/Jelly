@@ -11,6 +11,8 @@ constexpr float rampTop = 2.4f;
 constexpr float springK = 60.f;
 constexpr float springDamp = 5.f;
 constexpr float maxSag = 0.7f;
+// Радиус мяча в мировых координатах (для столкновения с кубом)
+constexpr float ballRadius = 0.15f;
 
 float rampHeight(float z) { return (0.f - z) / (0.f - roomMin) * rampTop; }
 
@@ -25,7 +27,9 @@ bool overRamp(sf::Vector3f position) {
 }  // namespace
 
 Scene::Scene(sf::Vector2f screenSize)
-    : camera({4.f, 5.f, 8.f}, {0.f, 0.f, 0.f}, screenSize) {
+    : camera({4.f, 5.f, 8.f}, {0.f, 0.f, 0.f}, screenSize),
+      cube({-2.5f, 4.f, 2.5f}, 1.2f),
+      cube2({1.0f, 4.f, 2.5f}, 1.2f) {
   floor.color = sf::Color(70, 120, 70);
 
   point.position = {2.f, 4.f, 2.f};
@@ -36,24 +40,42 @@ Scene::Scene(sf::Vector2f screenSize)
 void Scene::update(float dt, sf::Vector2f mouse, bool mousePressed) {
   // Захват частицы куба: только в момент нажатия левой кнопки мыши
   if (mousePressed && !mouseWasPressed) {
-    cube.beginDrag(
-        cube.pick(mouse, camera));  // запомнить ближайшую к курсору частицу
+    int picked = cube.pick(mouse, camera);  // сначала ищем частицу 1-го куба
+    if (picked >= 0) {
+      cube.beginDrag(picked);
+    } else {
+      cube2.beginDrag(cube2.pick(mouse, camera));  // иначе — 2-го куба
+    }
   }
   // Кнопку отпустили — перестаём тащить частицу
   if (!mousePressed) {
     cube.endDrag();
+    cube2.endDrag();
   }
   // Если частица захвачена — тянем её за курсором
   if (cube.dragging()) {
     cube.dragTo(mouse, camera);
   }
-  cube.update(dt);  // шаг физики желейного куба
+  if (cube2.dragging()) {
+    cube2.dragTo(mouse, camera);
+  }
+  // шаг физики обоих кубов; площадка передаёт им свою высоту и скорость,
+  // а кубы, ударяясь, толкают площадку вниз; мяч — сфера-препятствие;
+  // кубы передают друг друга и слипаются при касании
+  SphereCollider ball{point.position, point.velocity, ballRadius};
+  // Если слипание включено — кубы взаимодействуют, если нет — проходят
+  // друг сквозь друга, как обычные желе, которые не прилипают
+  JellyCube* cube2Neighbor = cubesGlued ? &cube2 : nullptr;
+  JellyCube* cube1Neighbor = cubesGlued ? &cube : nullptr;
+  cube.update(dt, springHeight, springVelocity, ball, cube2Neighbor);
+  cube2.update(dt, springHeight, springVelocity, ball, cube1Neighbor);
 
   sf::Vector2f screenPoint = camera.project(point.position);
   float dx = mouse.x - screenPoint.x;
   float dy = mouse.y - screenPoint.y;
-  // Мяч не хватаем, если в этот момент тащим частицу куба
-  bool nearPoint = !cube.dragging() && dx * dx + dy * dy < 24.f * 24.f;
+  // Мяч не хватаем, если в этот момент тащим частицу какого-либо куба
+  bool nearPoint =
+      !cube.dragging() && !cube2.dragging() && dx * dx + dy * dy < 24.f * 24.f;
 
   bool wasGrabbed = grabbed;
   if (mousePressed && !mouseWasPressed && nearPoint) {
@@ -285,14 +307,16 @@ void Scene::draw(sf::RenderWindow& window) {
   circle.setFillColor(grabbed ? sf::Color(255, 190, 70) : point.color);
   window.draw(circle);
 
-  cube.draw(window, camera);  // рисуем желейный куб
+  cube.draw(window, camera);   // рисуем желейный куб
+  cube2.draw(window, camera);  // и второй куб
 
   // Заголовок окна обновляем только при изменении параметров
   if (titleDirty) {
     std::ostringstream title;  // строка заголовка
     title << "Scene | jelly: stiffness=" << cube.getStiffness()  // жёсткость
           << " damping=" << cube.getDamping()              // демпфирование
-          << (cube.isTopPinned() ? " | top pinned" : "");  // закреплён ли верх
+          << (cube.isTopPinned() ? " | top pinned" : "")   // закреплён ли верх
+          << (cubesGlued ? " | glue on" : " | glue off");  // слипание кубов
     window.setTitle(sf::String(title.str()));  // показать параметры в заголовке
     titleDirty = false;  // до следующего изменения не обновляем
   }
@@ -315,9 +339,14 @@ void Scene::onKeyPressed(sf::Keyboard::Key key) {
       break;
     case sf::Keyboard::Key::T:  // T — закрепить/отпустить верхний слой
       cube.setTopPinned(!cube.isTopPinned());
+      cube2.setTopPinned(cube.isTopPinned());
       break;
-    case sf::Keyboard::Key::R:  // R — вернуть куб в исходное положение
+    case sf::Keyboard::Key::R:  // R — вернуть кубы в исходное положение
       cube.reset();
+      cube2.reset();
+      break;
+    case sf::Keyboard::Key::G:  // G — включить/выключить слипание кубов
+      cubesGlued = !cubesGlued;
       break;
     default:  // остальные клавиши не трогаем
       break;
