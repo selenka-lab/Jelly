@@ -28,6 +28,8 @@ private:
     Camera camera;
     Floor floor;
     JellyCube cube;          // желейный куб
+    JellyCube cube2;         // второй желейный куб (слипается с первым)
+    bool cubesGlued = true;  // включено ли слипание кубов (клавиша G)
     bool titleDirty = true;  // нужно ли обновить заголовок окна
     struct DragSample {
         sf::Vector3f position;
