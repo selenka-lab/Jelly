@@ -1,16 +1,9 @@
 #pragma once
 
 #include "Camera.hpp"
-
-#include <vector>
+#include "JellyCube.hpp"
 
 struct Floor {
-    sf::Color color;
-};
-
-struct Point {
-    sf::Vector3f position;
-    sf::Vector3f velocity;
     sf::Color color;
 };
 
@@ -20,20 +13,16 @@ public:
 
     void update(float dt, sf::Vector2f mouse, bool mousePressed);
     void draw(sf::RenderWindow& window);
+    void onKeyPressed(sf::Keyboard::Key key);
 
 private:
     Camera camera;
     Floor floor;
-    struct DragSample {
-        sf::Vector3f position;
-        float age;
-    };
-
-    Point point;
-    std::vector<DragSample> dragSamples;
+    JellyCube cube;
+    JellyCube cube2;
+    bool cubesGlued = true;
+    bool titleDirty = true;
     float springHeight = 0.f;
     float springVelocity = 0.f;
-    bool springContact = false;
-    bool grabbed = false;
     bool mouseWasPressed = false;
 };

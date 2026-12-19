@@ -26,6 +26,7 @@ add_executable(Jelly
     src/Game.cpp
     src/Scene.cpp
     src/Camera.cpp
+    src/JellyCube.cpp
 )
 
 target_link_libraries(Jelly PRIVATE SFML::Graphics)

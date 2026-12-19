@@ -18,6 +18,7 @@ void Game::run() {
                 if (key->code == sf::Keyboard::Key::Escape) {
                     window.close();
                 }
+                scene.onKeyPressed(key->code);
             }
         }
 
