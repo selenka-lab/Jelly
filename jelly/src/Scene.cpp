@@ -12,10 +12,12 @@ constexpr float rampTop = 0.8f;
 constexpr float springK = 60.f;
 constexpr float springDamp = 5.f;
 constexpr float maxSag = 0.7f;
+// Радиус мяча в мировых координатах (для столкновения с кубом)
+constexpr float ballRadius = 0.15f;
 
 float rampHeight(float z) { return (0.f - z) / (0.f - roomMin) * rampTop; }
 
-}
+}  // namespace
 
 Scene::Scene(sf::Vector2f screenSize)
     : camera({4.f, 5.f, 8.f}, {0.f, 0.f, 0.f}, screenSize),
