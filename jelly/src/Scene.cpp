@@ -23,10 +23,6 @@ constexpr float rampFriction = 8.f;
 constexpr float dragMemory = 0.12f;
 constexpr float paramStep = 1.25f;
 constexpr float timeStepFactor = 2.f;
-constexpr int floorCells = 10;
-constexpr int springCells = 4;
-constexpr int rampStripes = 5;
-constexpr float rampStripeLift = 0.02f;
 
 const sf::Vector3f cameraEye{4.f, 5.f, 8.f};
 const sf::Vector3f cameraTarget{0.f, 0.f, 0.f};
@@ -43,10 +39,6 @@ const sf::Color rightWallColor(100, 120, 140, 120);
 const sf::Color ceilingColor(190, 200, 210, 90);
 const sf::Color springPadColor(55, 150, 175);
 const sf::Color rampColor(145, 110, 65);
-const sf::Color floorLineColor(40, 80, 40);
-const sf::Color springLineColor(30, 90, 110);
-const sf::Color rampLineColor(95, 70, 40);
-const sf::Color roomEdgeColor(230, 235, 240);
 
 // Высота горки: 0 у края z = 0 и 0.8 у стены z = -5.
 float rampHeight(float z) { return (splitCoord - z) / (splitCoord - roomMin) * rampTop; }
@@ -272,67 +264,12 @@ void Scene::draw(sf::RenderWindow& window) {
   drawQuad({splitCoord, floorY, splitCoord}, {roomMax, floorY, splitCoord},
            {roomMax, rampTop, roomMin}, {splitCoord, rampTop, roomMin}, rampColor);
 
-  const float step = (roomMax - roomMin) / static_cast<float>(floorCells);
-
-  for (int i = 0; i <= floorCells; ++i) {
-    float coord = roomMin + step * static_cast<float>(i);
-    if (coord >= splitCoord) {
-      sf::Vertex across[2] = {
-          {camera.project({roomMin, floorY, coord}), floorLineColor},
-          {camera.project({roomMax, floorY, coord}), floorLineColor}};
-      window.draw(across, 2, sf::PrimitiveType::Lines);
-    }
-
-    sf::Vertex forward[2] = {
-        {camera.project({coord, floorY, splitCoord}), floorLineColor},
-        {camera.project({coord, floorY, roomMax}), floorLineColor}};
-    window.draw(forward, 2, sf::PrimitiveType::Lines);
-  }
-
-  for (int i = 0; i <= springCells; ++i) {
-    float coord = roomMin + (splitCoord - roomMin) * static_cast<float>(i) /
-                                static_cast<float>(springCells);
-    sf::Vertex alongZ[2] = {
-        {camera.project({coord, springHeight, roomMin}), springLineColor},
-        {camera.project({coord, springHeight, splitCoord}), springLineColor}};
-    sf::Vertex alongX[2] = {
-        {camera.project({roomMin, springHeight, coord}), springLineColor},
-        {camera.project({splitCoord, springHeight, coord}), springLineColor}};
-    window.draw(alongZ, 2, sf::PrimitiveType::Lines);
-    window.draw(alongX, 2, sf::PrimitiveType::Lines);
-  }
-
-  for (int i = 0; i <= rampStripes; ++i) {
-    float z = roomMin + (splitCoord - roomMin) * static_cast<float>(i) /
-                            static_cast<float>(rampStripes);
-    float y = rampHeight(z) + rampStripeLift;
-    sf::Vertex stripe[2] = {{camera.project({splitCoord, y, z}), rampLineColor},
-                            {camera.project({roomMax, y, z}), rampLineColor}};
-    window.draw(stripe, 2, sf::PrimitiveType::Lines);
-  }
-
   drawQuad({roomMax, floorY, roomMin}, {roomMax, floorY, roomMax},
            {roomMax, roomCeiling, roomMax}, {roomMax, roomCeiling, roomMin},
            rightWallColor);
   drawQuad({roomMin, roomCeiling, roomMin}, {roomMax, roomCeiling, roomMin},
            {roomMax, roomCeiling, roomMax}, {roomMin, roomCeiling, roomMax},
            ceilingColor);
-
-  sf::Vector3f corners[8] = {
-      {roomMin, floorY, roomMin},         {roomMax, floorY, roomMin},
-      {roomMax, floorY, roomMax},         {roomMin, floorY, roomMax},
-      {roomMin, roomCeiling, roomMin}, {roomMax, roomCeiling, roomMin},
-      {roomMax, roomCeiling, roomMax}, {roomMin, roomCeiling, roomMax},
-  };
-  const int edges[12][2] = {
-      {0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6},
-      {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7},
-  };
-  for (const auto& edge : edges) {
-    sf::Vertex line[2] = {{camera.project(corners[edge[0]]), roomEdgeColor},
-                          {camera.project(corners[edge[1]]), roomEdgeColor}};
-    window.draw(line, 2, sf::PrimitiveType::Lines);
-  }
 
   sf::CircleShape circle(ballDrawRadius);
   circle.setOrigin({ballDrawRadius, ballDrawRadius});
