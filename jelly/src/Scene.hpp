@@ -3,7 +3,15 @@
 #include "Camera.hpp"
 #include "JellyCube.hpp"
 
+#include <vector>
+
 struct Floor {
+    sf::Color color;
+};
+
+struct Point {
+    sf::Vector3f position;
+    sf::Vector3f velocity;
     sf::Color color;
 };
 
@@ -22,7 +30,16 @@ private:
     JellyCube cube2;
     bool cubesGlued = true;
     bool titleDirty = true;
+    struct DragSample {
+        sf::Vector3f position;
+        float age;
+    };
+
+    Point point;
+    std::vector<DragSample> dragSamples;
     float springHeight = 0.f;
     float springVelocity = 0.f;
+    bool springContact = false;
+    bool grabbed = false;
     bool mouseWasPressed = false;
 };

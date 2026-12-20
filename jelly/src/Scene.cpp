@@ -12,16 +12,29 @@ constexpr float rampTop = 0.8f;
 constexpr float springK = 60.f;
 constexpr float springDamp = 5.f;
 constexpr float maxSag = 0.7f;
+constexpr float ballRadius = 0.15f;
 
 float rampHeight(float z) { return (0.f - z) / (0.f - roomMin) * rampTop; }
 
+bool overSpring(sf::Vector3f position) {
+  return position.x <= 0.f && position.z <= 0.f;
 }
+
+bool overRamp(sf::Vector3f position) {
+  return position.x > 0.f && position.z <= 0.f;
+}
+
+}  // namespace
 
 Scene::Scene(sf::Vector2f screenSize)
     : camera({4.f, 5.f, 8.f}, {0.f, 0.f, 0.f}, screenSize),
       cube({-2.5f, 4.f, 2.5f}, 1.2f),
       cube2({1.0f, 4.f, 2.5f}, 1.2f) {
   floor.color = sf::Color(70, 120, 70);
+
+  point.position = {2.f, 4.f, 2.f};
+  point.velocity = {0.f, 0.f, 0.f};
+  point.color = sf::Color(220, 90, 60);
 }
 
 void Scene::update(float dt, sf::Vector2f mouse, bool mousePressed) {
@@ -43,12 +56,47 @@ void Scene::update(float dt, sf::Vector2f mouse, bool mousePressed) {
   if (cube2.dragging()) {
     cube2.dragTo(mouse, camera);
   }
-  mouseWasPressed = mousePressed;
 
+  SphereCollider ball{point.position, point.velocity, ballRadius};
   JellyCube* cube2Neighbor = cubesGlued ? &cube2 : nullptr;
   JellyCube* cube1Neighbor = cubesGlued ? &cube : nullptr;
-  cube.update(dt, springHeight, springVelocity, {}, cube2Neighbor);
-  cube2.update(dt, springHeight, springVelocity, {}, cube1Neighbor);
+  cube.update(dt, springHeight, springVelocity, ball, cube2Neighbor);
+  cube2.update(dt, springHeight, springVelocity, ball, cube1Neighbor);
+
+  sf::Vector2f screenPoint = camera.project(point.position);
+  float dx = mouse.x - screenPoint.x;
+  float dy = mouse.y - screenPoint.y;
+  bool nearPoint =
+      !cube.dragging() && !cube2.dragging() && dx * dx + dy * dy < 24.f * 24.f;
+
+  bool wasGrabbed = grabbed;
+  if (mousePressed && !mouseWasPressed && nearPoint) {
+    grabbed = true;
+    dragSamples.clear();
+    point.velocity = {0.f, 0.f, 0.f};
+  }
+  if (!mousePressed) {
+    grabbed = false;
+  }
+  mouseWasPressed = mousePressed;
+
+  if (grabbed) {
+    point.position = camera.followMouse(point.position, mouse);
+  } else {
+    if (wasGrabbed && dragSamples.size() >= 2) {
+      const DragSample& oldest = dragSamples.front();
+      const DragSample& newest = dragSamples.back();
+      float time = oldest.age - newest.age;
+      if (time > 0.f) {
+        point.velocity = (newest.position - oldest.position) / time;
+      }
+    }
+    dragSamples.clear();
+
+    const float gravity = -9.8f;
+    point.velocity.y += gravity * dt;
+    point.position += point.velocity * dt;
+  }
 
   springVelocity +=
       (-springK * springHeight - springDamp * springVelocity) * dt;
@@ -61,9 +109,92 @@ void Scene::update(float dt, sf::Vector2f mouse, bool mousePressed) {
   }
   if (springHeight > 0.f) {
     springHeight = 0.f;
-    if (springVelocity > 0.f) {
-      springVelocity = 0.f;
+  }
+
+  if (springContact) {
+    if (grabbed || !overSpring(point.position)) {
+      springContact = false;
+    } else {
+      point.position.y = springHeight;
+      point.velocity.y = springVelocity;
+      if (springHeight >= 0.f && springVelocity > 0.f) {
+        springContact = false;
+      }
     }
+  } else if (!grabbed && overSpring(point.position) &&
+             point.position.y <= springHeight && point.velocity.y <= 0.f) {
+    springContact = true;
+    springVelocity = point.velocity.y;
+    point.position.y = springHeight;
+    point.velocity.y = springVelocity;
+  }
+
+  if (!springContact && springHeight >= 0.f && springVelocity > 0.f) {
+    springVelocity = 0.f;
+  }
+
+  if (overRamp(point.position)) {
+    float surface = rampHeight(point.position.z);
+    if (point.position.y <= surface) {
+      point.position.y = surface;
+      if (point.velocity.y < 0.f) {
+        point.velocity.y = 0.f;
+      }
+
+      point.velocity.z += 4.2f * dt;
+
+      float slow = 8.f * dt;
+      if (slow > 1.f) {
+        slow = 1.f;
+      }
+      point.velocity.x -= point.velocity.x * slow;
+      point.velocity.z -= point.velocity.z * slow;
+    }
+  } else if (!overSpring(point.position) && point.position.y < 0.f) {
+    point.position.y = 0.f;
+    if (point.velocity.y < 0.f) {
+      point.velocity.y = 0.f;
+    }
+  }
+  if (point.position.y > roomCeiling) {
+    point.position.y = roomCeiling;
+    if (point.velocity.y > 0.f) {
+      point.velocity.y = 0.f;
+    }
+  }
+  if (point.position.x < roomMin) {
+    point.position.x = roomMin;
+    if (point.velocity.x < 0.f) {
+      point.velocity.x = 0.f;
+    }
+  }
+  if (point.position.x > roomMax) {
+    point.position.x = roomMax;
+    if (point.velocity.x > 0.f) {
+      point.velocity.x = 0.f;
+    }
+  }
+  if (point.position.z < roomMin) {
+    point.position.z = roomMin;
+    if (point.velocity.z < 0.f) {
+      point.velocity.z = 0.f;
+    }
+  }
+  if (point.position.z > roomMax) {
+    point.position.z = roomMax;
+    if (point.velocity.z > 0.f) {
+      point.velocity.z = 0.f;
+    }
+  }
+
+  if (grabbed) {
+    for (DragSample& sample : dragSamples) {
+      sample.age += dt;
+    }
+    while (!dragSamples.empty() && dragSamples.front().age > 0.12f) {
+      dragSamples.erase(dragSamples.begin());
+    }
+    dragSamples.push_back({point.position, 0.f});
   }
 }
 
@@ -161,6 +292,13 @@ void Scene::draw(sf::RenderWindow& window) {
     window.draw(line, 2, sf::PrimitiveType::Lines);
   }
 
+  const float radius = 14.f;
+  sf::CircleShape circle(radius);
+  circle.setOrigin({radius, radius});
+  circle.setPosition(camera.project(point.position));
+  circle.setFillColor(grabbed ? sf::Color(255, 190, 70) : point.color);
+  window.draw(circle);
+
   cube.draw(window, camera);
   cube2.draw(window, camera);
 
@@ -169,8 +307,7 @@ void Scene::draw(sf::RenderWindow& window) {
     title << "Z/X жёсткость  C/V демпфирование  -/= шаг времени"
           << "  T закрепить верх  R сброс  G слипание"
           << " | жёсткость=" << cube.getStiffness()
-          << " демпф.=" << cube.getDamping()
-          << " шаг=" << cube.getTimeStep()
+          << " демпф.=" << cube.getDamping() << " шаг=" << cube.getTimeStep()
           << (cube.isTopPinned() ? " | верх закреплён" : "")
           << (cubesGlued ? " | слипание вкл" : " | слипание выкл");
     const std::string text = title.str();
@@ -222,6 +359,10 @@ void Scene::onKeyPressed(sf::Keyboard::Key key) {
         cube.setTopPinned(true);
         cube2.setTopPinned(true);
       }
+      point.position = {2.f, 4.f, 2.f};
+      point.velocity = {0.f, 0.f, 0.f};
+      grabbed = false;
+      dragSamples.clear();
       break;
     }
     case sf::Keyboard::Key::G:
