@@ -2,6 +2,7 @@
 
 #include <SFML/Graphics.hpp>
 
+// Неподвижная камера: переводит 3D-точку на экран и обратно следует за мышью.
 class Camera {
 public:
     Camera(sf::Vector3f position, sf::Vector3f target, sf::Vector2f screenSize);

@@ -4,6 +4,7 @@
 
 #include <SFML/Graphics.hpp>
 
+// Окно и главный цикл: события, обновление сцены и отрисовка.
 class Game {
 public:
     Game();
