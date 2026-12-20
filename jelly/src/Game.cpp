@@ -2,14 +2,25 @@
 
 #include <optional>
 
+namespace {
+
+constexpr unsigned windowWidth = 1280u;
+constexpr unsigned windowHeight = 720u;
+constexpr float maxFrameTime = 0.05f;
+const sf::Color backgroundColor(150, 180, 200);
+
+}
+
+// Создаёт окно и сцену того же размера.
 Game::Game()
-    : window(sf::VideoMode({1280u, 720u}), "Scene"),
+    : window(sf::VideoMode({windowWidth, windowHeight}), "Scene"),
       scene(sf::Vector2f(window.getSize())) {}
 
 void Game::run() {
     sf::Clock clock;
 
     while (window.isOpen()) {
+        // Обработка закрытия окна, Esc и клавиш сцены.
         while (const std::optional event = window.pollEvent()) {
             if (event->is<sf::Event::Closed>()) {
                 window.close();
@@ -22,9 +33,10 @@ void Game::run() {
             }
         }
 
+        // dt — время кадра в секундах, сверху ограничено, чтобы шаг не был слишком большим.
         float dt = clock.restart().asSeconds();
-        if (dt > 0.05f) {
-            dt = 0.05f;
+        if (dt > maxFrameTime) {
+            dt = maxFrameTime;
         }
 
         sf::Vector2f mouse(sf::Mouse::getPosition(window));
@@ -32,7 +44,7 @@ void Game::run() {
 
         scene.update(dt, mouse, mousePressed);
 
-        window.clear(sf::Color(150, 180, 200));
+        window.clear(backgroundColor);
         scene.draw(window);
         window.display();
     }

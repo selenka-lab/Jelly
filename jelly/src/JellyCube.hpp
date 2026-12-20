@@ -5,16 +5,23 @@
 
 class Camera;
 
+// Шар для столкновений с кубом.
 struct SphereCollider {
   sf::Vector3f center;
   sf::Vector3f velocity;
   float radius = 0.f;
 };
 
+// Желейный куб: сетка 4x4x4 точек, соединённых пружинами.
 class JellyCube {
  public:
+  static constexpr float defaultSize = 1.2f;
+  static constexpr float defaultStiffness = 60.f;
+  static constexpr float defaultDamping = 1.5f;
+  static constexpr float defaultTimeStep = 1.f / 480.f;
+
   explicit JellyCube(sf::Vector3f center = {-2.5f, 4.f, 2.5f},
-                     float cubeSize = 1.2f);
+                     float cubeSize = defaultSize);
 
   void update(float dt, float& springHeight, float& springVelocity,
               const SphereCollider& sphere = SphereCollider{},
@@ -63,9 +70,12 @@ class JellyCube {
 
   sf::Vector3f startCenter;
   float size;
-  float stiffness = 60.f;
-  float damping = 1.5f;
-  float timeStep = 1.f / 480.f;
+  float stiffness = defaultStiffness;
+  float damping = defaultDamping;
+  float timeStep = defaultTimeStep;
+  static constexpr float minStiffness = 1.f;
+  static constexpr float minTimeStep = 1.f / 960.f;
+  static constexpr float maxTimeStep = 1.f / 30.f;
   float restVolume = 0.f;
   bool volumeConstraint = true;
   bool topPinned = false;

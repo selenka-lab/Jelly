@@ -9,12 +9,14 @@ struct Floor {
     sf::Color color;
 };
 
+// Шар: положение, скорость и цвет.
 struct Point {
     sf::Vector3f position;
     sf::Vector3f velocity;
     sf::Color color;
 };
 
+// Сцена: камера, пол, два куба, шар и пружинящая площадка.
 class Scene {
 public:
     explicit Scene(sf::Vector2f screenSize);
@@ -30,6 +32,7 @@ private:
     JellyCube cube2;
     bool cubesGlued = true;
     bool titleDirty = true;
+    // Запоминает недавние положения шара, чтобы после броска дать ему скорость.
     struct DragSample {
         sf::Vector3f position;
         float age;
